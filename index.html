@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Esfera de Bloch interactiva: escribe un qubit, míralo sobre la esfera y aplícale puertas cuánticas. Material del curso de Computación Cuántica UAI.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#111318">
+<title>La esfera de Bloch · Computación Cuántica UAI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Spectral:ital,wght@0,400;0,600;1,400;1,600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#111318;
+    --panel:#1b1d24;
+    --panel-2:#22242d;
+    --line:#2e313b;
+    --text:#f1f2f5;
+    --muted:#9ba0ab;
+    --cyan:#00afd8;
+    --cyan-soft:#0e6f88;
+    --red:#ff4b52;
+    --red-deep:#e31c23;
+    --green:#00a651;
+    --orange:#ff9500;
+    --ui:'Space Grotesk',system-ui,-apple-system,sans-serif;
+    --math:'Spectral',Georgia,'Times New Roman',serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--ui);
+    min-height:100vh;
+    line-height:1.45;
+  }
+  .math{font-family:var(--math)}
+  .math i{font-style:italic}
+
+  header{
+    padding:26px clamp(18px,4vw,48px) 18px;
+    border-bottom:1px solid var(--line);
+    display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 22px;
+  }
+  .eyebrow{
+    font-size:.72rem;letter-spacing:.18em;text-transform:uppercase;
+    color:var(--cyan);font-weight:500;width:100%;
+  }
+  h1{font-size:clamp(1.5rem,3vw,2.1rem);font-weight:700;letter-spacing:-.01em}
+  header p{color:var(--muted);font-size:.95rem;max-width:60ch}
+
+  .layout{
+    display:grid;
+    grid-template-columns:330px minmax(340px,1fr) 330px;
+    gap:18px;
+    padding:20px clamp(18px,4vw,48px) 34px;
+    max-width:1560px;margin:0 auto;
+    align-items:start;
+  }
+  @media (max-width:1080px){
+    .layout{grid-template-columns:1fr 1fr}
+    .col-sphere{grid-column:1/-1;grid-row:1}
+  }
+  @media (max-width:700px){
+    .layout{grid-template-columns:1fr;gap:14px;padding-bottom:24px}
+    .col-sphere{grid-column:1}
+    .card{padding:13px}
+    header{padding:20px 16px 14px}
+    .gate-grid button{font-size:1.05rem;padding:9px 2px}
+  }
+
+  .card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:16px;
+  }
+  .card + .card{margin-top:16px}
+  .card h2{
+    font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--muted);font-weight:500;margin-bottom:12px;
+    display:flex;align-items:center;gap:8px;
+  }
+  .card h2::before{
+    content:'';width:8px;height:8px;border-radius:2px;background:var(--cyan);
+    display:inline-block;
+  }
+  .card.gates h2::before{background:var(--orange)}
+  .card.readout h2::before{background:var(--red)}
+  .card.measure h2::before{background:var(--green)}
+
+  /* ---- entrada de estado ---- */
+  .state-input{display:flex;gap:8px}
+  .state-input input{
+    flex:1;min-width:0;
+    background:var(--bg);border:1px solid var(--line);border-radius:9px;
+    color:var(--text);font-family:var(--math);font-size:1.02rem;
+    padding:9px 12px;
+  }
+  .state-input input:focus-visible,button:focus-visible,input[type=range]:focus-visible{
+    outline:2px solid var(--cyan);outline-offset:2px;
+  }
+  button{
+    font-family:var(--ui);font-size:.88rem;font-weight:500;
+    background:var(--panel-2);color:var(--text);
+    border:1px solid var(--line);border-radius:9px;
+    padding:9px 13px;cursor:pointer;
+    transition:border-color .15s,background .15s,transform .08s;
+  }
+  button:hover{border-color:var(--cyan);}
+  button:active{transform:translateY(1px)}
+  button.primary{background:var(--cyan);border-color:var(--cyan);color:#08222b;font-weight:700}
+  button.primary:hover{background:#25c2e8}
+  .error{
+    color:var(--red);font-size:.82rem;margin-top:8px;min-height:1.1em;
+  }
+  .hint{color:var(--muted);font-size:.8rem;margin-top:8px}
+  .hint code{
+    font-family:var(--math);background:var(--bg);border:1px solid var(--line);
+    border-radius:5px;padding:0 5px;font-size:.92em;cursor:pointer;
+  }
+  .hint code:hover{border-color:var(--cyan)}
+
+  .presets{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+  .presets button{
+    font-family:var(--math);font-size:1rem;padding:6px 12px;border-radius:999px;
+  }
+
+  .sliders{margin-top:14px;display:grid;gap:10px}
+  .slider-row{display:grid;grid-template-columns:64px 1fr 74px;align-items:center;gap:10px}
+  .slider-row label{font-family:var(--math);font-size:1.02rem}
+  .slider-row output{font-size:.82rem;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;height:4px;border-radius:2px;
+    background:var(--line);cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:16px;height:16px;border-radius:50%;
+    background:var(--cyan);border:2px solid var(--bg);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:14px;height:14px;border-radius:50%;background:var(--cyan);border:2px solid var(--bg);
+  }
+
+  /* ---- esfera ---- */
+  .col-sphere .card{padding:10px 10px 6px}
+  #sphere{width:100%;display:block;border-radius:10px;touch-action:none;cursor:grab}
+  #sphere.dragging{cursor:grabbing}
+  .sphere-foot{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:6px 8px 6px;color:var(--muted);font-size:.78rem;
+  }
+  .legend{display:flex;gap:14px;flex-wrap:wrap}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+
+  .explain{
+    margin-top:14px;
+    border-left:3px solid var(--orange);
+    background:var(--panel);
+    border-radius:0 12px 12px 0;
+    padding:12px 14px;
+    min-height:64px;
+  }
+  .explain b{color:var(--orange);font-weight:600}
+  .explain .math{font-size:1.02rem}
+  .explain p{font-size:.9rem;color:var(--text)}
+
+  /* ---- puertas ---- */
+  .gate-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .gate-grid button{
+    font-family:var(--math);font-size:1.15rem;padding:10px 4px;
+    border-radius:10px;
+  }
+  .gate-grid button:hover{border-color:var(--orange)}
+  .rot-block{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+  .rot-block .slider-row label{font-family:var(--ui);font-size:.85rem;color:var(--muted)}
+  .rot-buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .rot-buttons button{font-family:var(--math);font-size:1.02rem}
+  .phase-demo{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+  .phase-demo button{width:100%;font-family:var(--math);font-size:.98rem}
+  .phase-demo .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .phase-demo .duo button{font-size:.8rem;line-height:1.35;padding:8px 6px}
+  .phase-demo .duo .math{font-size:.92rem}
+  .flash{
+    margin-top:8px;font-size:.82rem;min-height:1.2em;
+    transition:opacity .4s;
+  }
+  .mini{font-size:.72rem;padding:2px 9px;margin-left:8px;border-radius:999px}
+  .dials{display:flex;gap:22px;margin-top:14px;justify-content:space-around}
+  .dial{text-align:center;font-size:.76rem;color:var(--muted);line-height:1.5}
+  .dial output{color:var(--text);font-variant-numeric:tabular-nums}
+  .dial .c-cyan{color:var(--cyan)}
+  .dial .tag{display:inline-block;border:1px solid var(--line);border-radius:999px;
+    padding:0 8px;font-size:.68rem;margin-top:2px}
+  .dial .tag.ok{border-color:var(--cyan);color:var(--cyan)}
+
+  /* ---- lectura ---- */
+  .psi-display{
+    font-family:var(--math);font-size:1.12rem;
+    background:var(--bg);border:1px solid var(--line);border-radius:10px;
+    padding:12px 14px;overflow-x:auto;white-space:nowrap;
+  }
+  .readout table{width:100%;border-collapse:collapse;margin-top:12px;font-size:.9rem}
+  .readout td{padding:5px 0;border-bottom:1px solid var(--line)}
+  .readout td:first-child{color:var(--muted);font-family:var(--math);font-size:1rem}
+  .readout td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+  .probbars{margin-top:14px;display:grid;gap:8px}
+  .probbar{display:grid;grid-template-columns:52px 1fr 56px;align-items:center;gap:8px;font-size:.86rem}
+  .probbar .math{font-size:1rem}
+  .bar{height:10px;border-radius:5px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+  .bar > i{display:block;height:100%;background:var(--cyan);transition:width .25s}
+  .bar.b1 > i{background:var(--red)}
+  .probbar output{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+  .gphase{margin-top:10px;font-size:.8rem;color:var(--muted)}
+  .gphase .math{font-size:.95rem;color:var(--text)}
+
+  /* ---- medición ---- */
+  .measure-row{display:flex;gap:8px;align-items:center}
+  .measure-row button{flex:1}
+  .counts{
+    margin-top:10px;display:flex;gap:14px;font-size:.86rem;color:var(--muted);
+    font-variant-numeric:tabular-nums;
+  }
+  .counts .math{color:var(--text)}
+  #measResult{font-family:var(--math);font-size:1rem;min-width:44px;text-align:center;
+    border:1px solid var(--line);border-radius:9px;padding:8px 6px;color:var(--muted)}
+  #measResult.flash0{border-color:var(--cyan);color:var(--cyan)}
+  #measResult.flash1{border-color:var(--red);color:var(--red)}
+
+  footer{
+    border-top:1px solid var(--line);
+    padding:14px clamp(18px,4vw,48px);
+    color:var(--muted);font-size:.78rem;
+    display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;
+  }
+  /* ---- accesibilidad: saltar al contenido ---- */
+  .skip-link{
+    position:absolute;left:12px;top:-48px;z-index:100;
+    background:var(--cyan);color:#08222b;font-weight:700;
+    padding:8px 14px;border-radius:9px;transition:top .15s;
+    text-decoration:none;
+  }
+  .skip-link:focus{top:12px}
+
+  /* ---- barra de navegación fija ---- */
+  .navbar{
+    position:sticky;top:0;z-index:50;
+    background:rgba(17,19,24,0.82);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+    display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+    padding:8px clamp(12px,4vw,48px);
+  }
+  .nav-links{display:flex;gap:2px;flex-wrap:wrap;flex:1;min-width:0}
+  .nav-links a{
+    color:var(--muted);text-decoration:none;
+    font-size:.82rem;font-weight:500;
+    padding:6px 11px;border-radius:999px;
+    border:1px solid transparent;white-space:nowrap;
+    transition:color .15s,background .15s,border-color .15s;
+  }
+  .nav-links a .n{color:var(--cyan);font-weight:700;margin-right:5px;font-variant-numeric:tabular-nums}
+  .nav-links a:hover{color:var(--text);background:var(--panel-2)}
+  .nav-links a[aria-current="true"]{
+    color:var(--text);background:var(--panel-2);border-color:var(--cyan);
+  }
+  .nav-actions{display:flex;gap:6px;align-items:center}
+  .nav-actions button{
+    padding:6px 10px;font-size:.8rem;border-radius:8px;
+    display:inline-flex;align-items:center;gap:5px;
+  }
+  .nav-actions button:disabled{opacity:.38;cursor:not-allowed}
+  .nav-actions button:disabled:hover{border-color:var(--line)}
+  .nav-actions .lbl{display:inline}
+  @media (max-width:700px){
+    .navbar{padding:7px 12px;gap:4px}
+    .nav-links{order:2;width:100%;overflow-x:auto;flex-wrap:nowrap;
+      scrollbar-width:none;-webkit-overflow-scrolling:touch}
+    .nav-links::-webkit-scrollbar{display:none}
+    .nav-actions{order:1;margin-left:auto}
+    .nav-actions .lbl{display:none}
+  }
+
+  /* ---- esfera fija al hacer scroll ---- */
+  @media (min-width:701px){
+    .col-sphere{position:sticky;top:56px;align-self:start}
+  }
+
+  /* desplazamiento de anclas con margen para la barra fija */
+  .card,.explain{scroll-margin-top:64px}
+
+  /* ---- línea de tiempo de estados ---- */
+  .timeline{
+    margin-top:12px;
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:10px 12px;
+  }
+  .timeline-head{
+    display:flex;align-items:center;justify-content:space-between;
+    font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--muted);font-weight:500;margin-bottom:8px;
+  }
+  .timeline-head .tl-hint{letter-spacing:0;text-transform:none;font-size:.72rem}
+  .tl-track{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;
+    scrollbar-width:thin;scroll-behavior:smooth}
+  .tl-track::-webkit-scrollbar{height:6px}
+  .tl-track::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
+  .tl-chip{
+    flex:0 0 auto;font-family:var(--math);font-size:.9rem;
+    background:var(--panel-2);color:var(--muted);
+    border:1px solid var(--line);border-radius:999px;
+    padding:5px 12px;cursor:pointer;white-space:nowrap;
+    transition:color .12s,border-color .12s,background .12s;
+  }
+  .tl-chip:hover{color:var(--text);border-color:var(--cyan)}
+  .tl-chip.active{color:#08222b;background:var(--cyan);border-color:var(--cyan);font-weight:700}
+  .tl-chip .idx{font-family:var(--ui);font-size:.66rem;opacity:.7;margin-right:5px}
+
+  /* ---- atajo de teclado en cada puerta ---- */
+  .gate-grid button{position:relative}
+  .gate-grid button[data-key]::after{
+    content:attr(data-key);
+    position:absolute;top:3px;right:5px;
+    font-family:var(--ui);font-size:.58rem;font-weight:500;
+    color:var(--muted);opacity:.7;letter-spacing:.02em;
+  }
+  .gate-grid button:hover[data-key]::after{color:var(--orange);opacity:1}
+
+  /* ---- diálogo de atajos ---- */
+  dialog#shortcutsDlg{
+    background:var(--panel);color:var(--text);
+    border:1px solid var(--line);border-radius:16px;
+    padding:0;max-width:440px;width:calc(100% - 32px);
+    box-shadow:0 20px 60px rgba(0,0,0,.5);
+  }
+  dialog#shortcutsDlg::backdrop{background:rgba(8,10,14,.6);backdrop-filter:blur(2px)}
+  .dlg-head{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:16px 18px;border-bottom:1px solid var(--line);
+  }
+  .dlg-head h2{font-size:.98rem;font-weight:700;letter-spacing:-.01em;margin:0;text-transform:none;color:var(--text)}
+  .dlg-head h2::before{display:none}
+  .dlg-close{padding:5px 10px;font-size:1rem;line-height:1}
+  .dlg-body{padding:14px 18px 18px}
+  .kbd-row{display:flex;align-items:center;justify-content:space-between;gap:14px;
+    padding:7px 0;border-bottom:1px solid var(--line);font-size:.88rem}
+  .kbd-row:last-child{border-bottom:none}
+  .kbd-row span{color:var(--muted)}
+  .kbd-keys{display:flex;gap:5px;flex-shrink:0}
+  kbd{
+    font-family:var(--ui);font-size:.76rem;font-weight:600;
+    background:var(--bg);color:var(--text);
+    border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;
+    padding:2px 8px;min-width:24px;text-align:center;
+  }
+
+  .toast{
+    position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(12px);
+    background:var(--panel-2);color:var(--text);
+    border:1px solid var(--cyan);border-radius:10px;
+    padding:10px 18px;font-size:.86rem;z-index:80;
+    opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none !important}
+    html{scroll-behavior:auto}
+    .tl-track{scroll-behavior:auto}
+  }
+</style>
+</head>
+<body>
+
+<a class="skip-link" href="#sec-esfera">Saltar a la esfera</a>
+
+<header>
+  <span class="eyebrow">Computación cuántica · UAI</span>
+  <h1>La esfera de Bloch</h1>
+  <p>Escribe un qubit en la forma que quieras, míralo como un punto sobre la esfera
+     y aplícale puertas: cada puerta es una <b>rotación</b>.</p>
+</header>
+
+<nav class="navbar" aria-label="Secciones de la página">
+  <div class="nav-links">
+    <a href="#sec-estado"><span class="n">1</span>Estado</a>
+    <a href="#sec-esfera"><span class="n">·</span>Esfera</a>
+    <a href="#sec-puertas"><span class="n">2</span>Puertas</a>
+    <a href="#sec-lectura"><span class="n">3</span>Lectura</a>
+    <a href="#sec-medir"><span class="n">·</span>Medir</a>
+  </div>
+  <div class="nav-actions">
+    <button id="undoBtn" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" disabled>↶<span class="lbl">&nbsp;Deshacer</span></button>
+    <button id="redoBtn" title="Rehacer (Ctrl+Mayús+Z)" aria-label="Rehacer" disabled>↷<span class="lbl">&nbsp;Rehacer</span></button>
+    <button id="shareBtn" title="Copiar enlace a este estado" aria-label="Compartir estado">⤓<span class="lbl">&nbsp;Compartir</span></button>
+    <button id="shortcutsBtn" title="Atajos de teclado (?)" aria-label="Ver atajos de teclado">⌨<span class="lbl">&nbsp;Atajos</span></button>
+  </div>
+</nav>
+
+<main class="layout">
+
+  <!-- ========= columna izquierda: estado ========= -->
+  <div>
+    <section class="card" id="sec-estado" aria-label="Definir el estado">
+      <h2>1 · Escribe el estado</h2>
+      <div class="state-input">
+        <input id="stateExpr" type="text" spellcheck="false"
+               value="(|0> + i|1>)/sqrt(2)"
+               aria-label="Expresión del estado cuántico">
+        <button class="primary" id="setState">Fijar</button>
+      </div>
+      <div class="error" id="parseError" role="alert"></div>
+      <div class="hint">
+        Se normaliza solo. Prueba:
+        <code>0.6|0> + 0.8i|1></code> ·
+        <code>|0> - e^(i*pi/4)|1></code> ·
+        <code>cos(pi/8)|0> + sin(pi/8)|1></code>
+      </div>
+      <div class="presets" aria-label="Estados predefinidos">
+        <button data-preset="0">|0⟩</button>
+        <button data-preset="1">|1⟩</button>
+        <button data-preset="+">|+⟩</button>
+        <button data-preset="-">|−⟩</button>
+        <button data-preset="+i">|+i⟩</button>
+        <button data-preset="-i">|−i⟩</button>
+      </div>
+      <div class="sliders">
+        <div class="slider-row">
+          <label for="thetaSlider" class="math"><i>θ</i></label>
+          <input type="range" id="thetaSlider" min="0" max="180" step="1" value="90">
+          <output id="thetaOut">90°</output>
+        </div>
+        <div class="slider-row">
+          <label for="phiSlider" class="math"><i>φ</i></label>
+          <input type="range" id="phiSlider" min="0" max="360" step="1" value="90">
+          <output id="phiOut">90°</output>
+        </div>
+      </div>
+    </section>
+
+    <section class="card measure" id="sec-medir" aria-label="Medición">
+      <h2>Medir en la base Z</h2>
+      <div class="measure-row">
+        <button id="measureBtn">Medir</button>
+        <span id="measResult" aria-live="polite">—</span>
+        <button id="restoreBtn" title="Volver al estado previo a la medición">↩ Restaurar</button>
+      </div>
+      <div class="counts">
+        <span><span class="math">|0⟩</span>: <span id="c0">0</span></span>
+        <span><span class="math">|1⟩</span>: <span id="c1">0</span></span>
+        <button id="resetCounts" style="padding:2px 8px;font-size:.75rem">reiniciar</button>
+      </div>
+      <p class="hint">La medición solo ve las <b>poblaciones</b> |α|² y |β|²:
+         por eso |+⟩ y |−⟩ dan las mismas estadísticas aquí, aunque sean estados distintos.</p>
+    </section>
+  </div>
+
+  <!-- ========= centro: esfera ========= -->
+  <div class="col-sphere">
+    <section class="card" id="sec-esfera" aria-label="Esfera de Bloch">
+      <canvas id="sphere" width="900" height="820"
+              aria-label="Visualización 3D del estado en la esfera de Bloch"></canvas>
+      <div class="sphere-foot">
+        <span>arrastra para orbitar <button id="resetView" class="mini">⟲ centrar</button></span>
+        <span class="legend">
+          <span><span class="dot" style="background:var(--red)"></span> |ψ⟩</span>
+          <span><span class="dot" style="background:var(--orange)"></span> eje de rotación</span>
+          <span><span class="dot" style="background:var(--cyan)"></span> φ = fase relativa</span>
+        </span>
+      </div>
+    </section>
+    <div class="explain" id="explainBox" aria-live="polite">
+      <p><b>Idea clave.</b> <span class="math">|ψ⟩ = cos(θ/2)|0⟩ + e<sup>iφ</sup> sin(θ/2)|1⟩</span>.
+      La latitud θ fija las probabilidades P(0) y P(1).
+      La longitud φ — el <b>arco cian sobre el ecuador</b> — es la <b>fase relativa</b>
+      entre |0⟩ y |1⟩: no cambia las probabilidades en Z, pero mueve el vector.
+      Gírala con S, T o R<sub>z</sub> y compárala con los dos botones de fase de la derecha.</p>
+    </div>
+    <div class="timeline" aria-label="Historial de estados">
+      <div class="timeline-head">
+        <span>Historial</span>
+        <span class="tl-hint">clic para volver · Ctrl+Z deshacer</span>
+      </div>
+      <div class="tl-track" id="tlTrack"></div>
+    </div>
+  </div>
+
+  <!-- ========= columna derecha: puertas y lectura ========= -->
+  <div>
+    <section class="card gates" id="sec-puertas" aria-label="Puertas cuánticas">
+      <h2>2 · Opera con puertas</h2>
+      <div class="gate-grid">
+        <button data-gate="X" data-key="X" title="Puerta X · tecla X">X</button>
+        <button data-gate="Y" data-key="Y" title="Puerta Y · tecla Y">Y</button>
+        <button data-gate="Z" data-key="Z" title="Puerta Z · tecla Z">Z</button>
+        <button data-gate="H" data-key="H" title="Puerta Hadamard · tecla H">H</button>
+        <button data-gate="S" data-key="S" title="Puerta S · tecla S">S</button>
+        <button data-gate="Sdg" data-key="⇧S" title="Puerta S† · Mayús+S">S†</button>
+        <button data-gate="T" data-key="T" title="Puerta T · tecla T">T</button>
+        <button data-gate="Tdg" data-key="⇧T" title="Puerta T† · Mayús+T">T†</button>
+      </div>
+      <div class="rot-block">
+        <div class="slider-row">
+          <label for="angleSlider">ángulo</label>
+          <input type="range" id="angleSlider" min="-180" max="180" step="5" value="90">
+          <output id="angleOut">90°</output>
+        </div>
+        <div class="rot-buttons">
+          <button data-rot="x">R<sub>x</sub></button>
+          <button data-rot="y">R<sub>y</sub></button>
+          <button data-rot="z">R<sub>z</sub></button>
+        </div>
+      </div>
+      <div class="phase-demo">
+        <div class="duo">
+          <button id="globalPhaseBtn">fase <b>global</b><br><span class="math">|ψ⟩ → e<sup>iπ/4</sup>|ψ⟩</span></button>
+          <button id="relPhaseBtn">fase <b>relativa</b><br><span class="math">β → e<sup>iπ/4</sup>β</span></button>
+        </div>
+        <div class="flash" id="phaseFlash"></div>
+      </div>
+    </section>
+
+    <section class="card readout" id="sec-lectura" aria-label="Lectura del estado">
+      <h2>3 · Lee el estado</h2>
+      <div class="psi-display" id="psiDisplay"></div>
+      <table>
+        <tr><td><i>θ</i></td><td id="roTheta"></td></tr>
+        <tr><td><i>φ</i></td><td id="roPhi"></td></tr>
+        <tr><td>α</td><td id="roAlpha"></td></tr>
+        <tr><td>β</td><td id="roBeta"></td></tr>
+      </table>
+      <div class="probbars">
+        <div class="probbar">
+          <span class="math">P(0)</span>
+          <div class="bar b0"><i id="bar0" style="width:50%"></i></div>
+          <output id="p0Out">50 %</output>
+        </div>
+        <div class="probbar">
+          <span class="math">P(1)</span>
+          <div class="bar b1"><i id="bar1" style="width:50%"></i></div>
+          <output id="p1Out">50 %</output>
+        </div>
+      </div>
+      <div class="dials">
+        <div class="dial">
+          <svg viewBox="-40 -40 80 80" width="76" height="76" aria-hidden="true">
+            <circle r="32" fill="none" stroke="var(--line)" stroke-width="2"/>
+            <line x1="0" y1="0" x2="32" y2="0" stroke="var(--line)" stroke-dasharray="3 3"/>
+            <g id="phiNeedle"><line x1="0" y1="0" x2="27" y2="0" stroke="var(--cyan)" stroke-width="3.5" stroke-linecap="round"/><circle cx="27" cy="0" r="4" fill="var(--cyan)"/></g>
+          </svg>
+          <div><b class="c-cyan">φ</b> fase relativa</div>
+          <output id="phiVal">90°</output>
+          <div class="tag ok">medible</div>
+        </div>
+        <div class="dial">
+          <svg viewBox="-40 -40 80 80" width="76" height="76" aria-hidden="true">
+            <circle r="32" fill="none" stroke="var(--line)" stroke-width="2"/>
+            <line x1="0" y1="0" x2="32" y2="0" stroke="var(--line)" stroke-dasharray="3 3"/>
+            <g id="gloNeedle"><line x1="0" y1="0" x2="27" y2="0" stroke="var(--muted)" stroke-width="3" stroke-linecap="round"/><circle cx="27" cy="0" r="3.5" fill="var(--muted)"/></g>
+          </svg>
+          <div><b>γ</b> fase global</div>
+          <output id="gloVal">0°</output>
+          <div class="tag">invisible</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+</main>
+
+<footer>
+  <span>Esfera de Bloch interactiva · material de apoyo del curso</span>
+  <span class="math">|ψ⟩ = cos(θ/2)|0⟩ + e<sup>iφ</sup>sin(θ/2)|1⟩</span>
+</footer>
+
+<dialog id="shortcutsDlg" aria-labelledby="dlgTitle">
+  <div class="dlg-head">
+    <h2 id="dlgTitle">Atajos de teclado</h2>
+    <button class="dlg-close" id="dlgClose" aria-label="Cerrar">✕</button>
+  </div>
+  <div class="dlg-body">
+    <div class="kbd-row"><span>Puertas X · Y · Z · H · S · T</span><span class="kbd-keys"><kbd>X</kbd><kbd>Y</kbd><kbd>Z</kbd><kbd>H</kbd><kbd>S</kbd><kbd>T</kbd></span></div>
+    <div class="kbd-row"><span>Puertas inversas S† · T†</span><span class="kbd-keys"><kbd>⇧</kbd><kbd>S</kbd><kbd>/</kbd><kbd>T</kbd></span></div>
+    <div class="kbd-row"><span>Medir en Z</span><span class="kbd-keys"><kbd>M</kbd></span></div>
+    <div class="kbd-row"><span>Deshacer · Rehacer</span><span class="kbd-keys"><kbd>Ctrl</kbd><kbd>Z</kbd><kbd>/</kbd><kbd>⇧</kbd><kbd>Z</kbd></span></div>
+    <div class="kbd-row"><span>Orbitar la esfera</span><span class="kbd-keys"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></span></div>
+    <div class="kbd-row"><span>Centrar la vista</span><span class="kbd-keys"><kbd>0</kbd></span></div>
+    <div class="kbd-row"><span>Esta ayuda</span><span class="kbd-keys"><kbd>?</kbd></span></div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ============ números complejos ============ */
+const C=(re,im=0)=>({re,im});
+const cadd=(a,b)=>C(a.re+b.re,a.im+b.im);
+const csub=(a,b)=>C(a.re-b.re,a.im-b.im);
+const cmul=(a,b)=>C(a.re*b.re-a.im*b.im,a.re*b.im+a.im*b.re);
+const cdiv=(a,b)=>{const d=b.re*b.re+b.im*b.im;
+  if(d===0)throw new Error('división por cero');
+  return C((a.re*b.re+a.im*b.im)/d,(a.im*b.re-a.re*b.im)/d);};
+const cabs=a=>Math.hypot(a.re,a.im);
+const carg=a=>Math.atan2(a.im,a.re);
+const cexp=a=>{const r=Math.exp(a.re);return C(r*Math.cos(a.im),r*Math.sin(a.im));};
+const clog=a=>C(Math.log(cabs(a)),carg(a));
+const cpow=(a,b)=>{
+  if(cabs(a)===0){if(b.re>0&&b.im===0)return C(0);throw new Error('0 elevado a exponente no positivo');}
+  return cexp(cmul(b,clog(a)));};
+const csqrt=a=>{const r=Math.sqrt(cabs(a)),t=carg(a)/2;return C(r*Math.cos(t),r*Math.sin(t));};
+
+/* ============ parser: escalares complejos y kets ============ */
+function tokenize(src){
+  const toks=[];let i=0;
+  const isD=c=>c>='0'&&c<='9';
+  const isL=c=>/[a-zA-Z]/.test(c);
+  while(i<src.length){
+    const c=src[i];
+    if(c===' '||c==='\t'){i++;continue;}
+    if(isD(c)||(c==='.'&&isD(src[i+1]))){
+      let j=i;while(j<src.length&&(isD(src[j])||src[j]==='.'))j++;
+      toks.push({t:'num',v:parseFloat(src.slice(i,j))});i=j;continue;
+    }
+    if(isL(c)){
+      let j=i;while(j<src.length&&isL(src[j]))j++;
+      toks.push({t:'id',v:src.slice(i,j).toLowerCase()});i=j;continue;
+    }
+    if('+-*/^()'.includes(c)){toks.push({t:c});i++;continue;}
+    throw new Error('símbolo no reconocido: “'+c+'”');
+  }
+  return toks;
+}
+/* valores: escalar {k:'s',c}  o  vector {k:'v',c0,c1} (combinación de kets) */
+const Sc=c=>({k:'s',c});
+const Vec=(c0,c1)=>({k:'v',c0,c1});
+function needS(x,what){
+  if(x.k!=='s')throw new Error('no se puede aplicar '+what+' a un ket');
+  return x.c;
+}
+const vAdd=(a,b)=>{
+  if(a.k==='s'&&b.k==='s')return Sc(cadd(a.c,b.c));
+  if(a.k==='v'&&b.k==='v')return Vec(cadd(a.c0,b.c0),cadd(a.c1,b.c1));
+  throw new Error('no se puede sumar un número con un ket');
+};
+const vSub=(a,b)=>{
+  if(a.k==='s'&&b.k==='s')return Sc(csub(a.c,b.c));
+  if(a.k==='v'&&b.k==='v')return Vec(csub(a.c0,b.c0),csub(a.c1,b.c1));
+  throw new Error('no se puede restar un número con un ket');
+};
+const vMul=(a,b)=>{
+  if(a.k==='s'&&b.k==='s')return Sc(cmul(a.c,b.c));
+  if(a.k==='s'&&b.k==='v')return Vec(cmul(a.c,b.c0),cmul(a.c,b.c1));
+  if(a.k==='v'&&b.k==='s')return Vec(cmul(b.c,a.c0),cmul(b.c,a.c1));
+  throw new Error('aquí no está definido multiplicar kets entre sí');
+};
+const vDiv=(a,b)=>{
+  const d=needS(b,'una división por');
+  if(a.k==='s')return Sc(cdiv(a.c,d));
+  return Vec(cdiv(a.c0,d),cdiv(a.c1,d));
+};
+function parseQExpr(src){
+  const toks=tokenize(src);let p=0;
+  const peek=()=>toks[p];
+  const eat=t=>{if(!peek()||peek().t!==t)throw new Error('se esperaba “'+t+'”');return toks[p++];};
+  const startsPrimary=()=>{const k=peek();return k&&(k.t==='num'||k.t==='id'||k.t==='(');};
+  function expr(){
+    let v=term();
+    while(peek()&&(peek().t==='+'||peek().t==='-')){
+      const op=toks[p++].t;const r=term();
+      v=op==='+'?vAdd(v,r):vSub(v,r);
+    }
+    return v;
+  }
+  function term(){
+    let v=unary();
+    while(peek()&&(peek().t==='*'||peek().t==='/'||startsPrimary())){
+      if(peek().t==='*'){p++;v=vMul(v,unary());}
+      else if(peek().t==='/'){p++;v=vDiv(v,unary());}
+      else v=vMul(v,unary());            // multiplicación implícita: 2i, 0.6|0⟩, 3(…)
+    }
+    return v;
+  }
+  function unary(){
+    if(peek()&&peek().t==='-'){p++;return vMul(Sc(C(-1)),unary());}
+    if(peek()&&peek().t==='+'){p++;return unary();}
+    return power();
+  }
+  function power(){
+    const base=primary();
+    if(peek()&&peek().t==='^'){
+      p++;const e=unary();
+      return Sc(cpow(needS(base,'una potencia'),needS(e,'un exponente con')));
+    }
+    return base;
+  }
+  function fn1(name,f){
+    eat('(');const v=expr();eat(')');
+    return Sc(f(needS(v,name+'()')));
+  }
+  function realFn(name,f){
+    return fn1(name,z=>{
+      if(Math.abs(z.im)>1e-12)throw new Error(name+'() solo con argumento real aquí');
+      return C(f(z.re));
+    });
+  }
+  function primary(){
+    const k=peek();
+    if(!k)throw new Error('expresión incompleta');
+    if(k.t==='num'){p++;return Sc(C(k.v));}
+    if(k.t==='('){p++;const v=expr();eat(')');return v;}
+    if(k.t==='id'){
+      p++;
+      switch(k.v){
+        case 'ketzero':return Vec(C(1),C(0));
+        case 'ketone':return Vec(C(0),C(1));
+        case 'i':case 'j':return Sc(C(0,1));
+        case 'pi':return Sc(C(Math.PI));
+        case 'e':
+          if(peek()&&peek().t==='^'){p++;return Sc(cexp(needS(unary(),'un exponente con')));}
+          return Sc(C(Math.E));
+        case 'sqrt':return fn1('sqrt',csqrt);
+        case 'exp':return fn1('exp',cexp);
+        case 'cos':return realFn('cos',Math.cos);
+        case 'sin':return realFn('sin',Math.sin);
+        case 'tan':return realFn('tan',Math.tan);
+        default:throw new Error('nombre no reconocido: “'+k.v+'”');
+      }
+    }
+    throw new Error('expresión no válida');
+  }
+  const v=expr();
+  if(p<toks.length)throw new Error('sobra texto al final de la expresión');
+  return v;
+}
+function parseState(raw){
+  let s=raw
+    .replace(/⟩/g,'>').replace(/⟨/g,'<')
+    .replace(/−/g,'-').replace(/√/g,'sqrt').replace(/π/g,'pi')
+    .replace(/\|\s*0\s*>/g,' ketzero ').replace(/\|\s*1\s*>/g,' ketone ');
+  if(/[|<>]/.test(s))throw new Error('los kets válidos son |0⟩ y |1⟩');
+  if(s.trim()==='')throw new Error('escribe una combinación de |0⟩ y |1⟩');
+  const val=parseQExpr(s);
+  if(val.k!=='v')throw new Error('el resultado debe contener |0⟩ o |1⟩ (es un número, no un estado)');
+  const N=Math.hypot(cabs(val.c0),cabs(val.c1));
+  if(N<1e-12)throw new Error('el estado no puede ser cero');
+  return {a:cdiv(val.c0,C(N)),b:cdiv(val.c1,C(N))};
+}
+
+/* ============ estado del qubit ============ */
+let alpha=C(1/Math.SQRT2), beta=C(0,1/Math.SQRT2);   // (|0⟩+i|1⟩)/√2
+let savedState=null;
+let counts=[0,0];
+
+function blochAngles(){
+  const th=2*Math.atan2(cabs(beta),cabs(alpha));
+  let ph=carg(beta)-carg(alpha);
+  ph=((ph%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
+  if(Math.sin(th/2)<1e-9||Math.cos(th/2)<1e-9)ph=0;
+  return {th,ph};
+}
+function blochVec(th,ph){
+  return [Math.sin(th)*Math.cos(ph),Math.sin(th)*Math.sin(ph),Math.cos(th)];
+}
+
+/* ============ puertas ============ */
+const SQ=1/Math.SQRT2;
+const GATES={
+  X:{M:[[C(0),C(1)],[C(1),C(0)]],axis:[1,0,0],ang:Math.PI,
+     name:'X',eq:'X|0⟩=|1⟩, X|1⟩=|0⟩',
+     txt:'El «NOT cuántico»: rotación de 180° alrededor del eje <b>x</b>. Intercambia poblaciones — voltea el bit.'},
+  Y:{M:[[C(0),C(0,-1)],[C(0,1),C(0)]],axis:[0,1,0],ang:Math.PI,
+     name:'Y',eq:'Y = iXZ',
+     txt:'Rotación de 180° alrededor del eje <b>y</b>: voltea el bit <i>y</i> la fase a la vez.'},
+  Z:{M:[[C(1),C(0)],[C(0),C(-1)]],axis:[0,0,1],ang:Math.PI,
+     name:'Z',eq:'Z|1⟩=−|1⟩',
+     txt:'Rotación de 180° alrededor del eje <b>z</b>. No toca las poblaciones: solo cambia la <b>fase relativa</b>. Convierte |+⟩ en |−⟩ — el error de fase de la clase.'},
+  H:{M:[[C(SQ),C(SQ)],[C(SQ),C(-SQ)]],axis:[SQ,0,SQ],ang:Math.PI,
+     name:'H',eq:'H|0⟩=|+⟩, H|1⟩=|−⟩',
+     txt:'Hadamard: 180° alrededor del eje diagonal (x+z)/√2. Intercambia los ejes x y z — traduce entre la base Z y la base X. Es la puerta que crea superposición.'},
+  S:{M:[[C(1),C(0)],[C(0),C(0,1)]],axis:[0,0,1],ang:Math.PI/2,
+     name:'S',eq:'S = √Z',
+     txt:'Un cuarto de vuelta (90°) alrededor de z: suma fase i al componente |1⟩. Dos S seguidas = una Z.'},
+  Sdg:{M:[[C(1),C(0)],[C(0),C(0,-1)]],axis:[0,0,1],ang:-Math.PI/2,
+     name:'S†',eq:'S†S = 1',
+     txt:'La inversa de S: −90° alrededor de z. Deshace exactamente lo que S hizo.'},
+  T:{M:[[C(1),C(0)],[C(0),cexp(C(0,Math.PI/4))]],axis:[0,0,1],ang:Math.PI/4,
+     name:'T',eq:'T = √S',
+     txt:'Un octavo de vuelta (45°) alrededor de z. Es la puerta «rebelde» que no es transversal en el surface code: por ella existen los estados mágicos.'},
+  Tdg:{M:[[C(1),C(0)],[C(0),cexp(C(0,-Math.PI/4))]],axis:[0,0,1],ang:-Math.PI/4,
+     name:'T†',eq:'T†T = 1',
+     txt:'La inversa de T: −45° alrededor de z.'}
+};
+function rotGate(axisName,angRad){
+  const n={x:[1,0,0],y:[0,1,0],z:[0,0,1]}[axisName];
+  const c=Math.cos(angRad/2),s=Math.sin(angRad/2);
+  const M={
+    x:[[C(c),C(0,-s)],[C(0,-s),C(c)]],
+    y:[[C(c),C(-s)],[C(s),C(c)]],
+    z:[[cexp(C(0,-angRad/2)),C(0)],[C(0),cexp(C(0,angRad/2))]]
+  }[axisName];
+  const deg=Math.round(angRad*180/Math.PI);
+  return {M,axis:n,ang:angRad,name:'R'+axisName+'('+deg+'°)',
+    eq:'R'+axisName+'('+deg+'°)',
+    txt:'Rotación continua de '+deg+'° alrededor del eje <b>'+axisName+'</b>. Las puertas con nombre (X, S, T…) son casos particulares de estas rotaciones.'};
+}
+function applyMatrix(M){
+  const na=cadd(cmul(M[0][0],alpha),cmul(M[0][1],beta));
+  const nb=cadd(cmul(M[1][0],alpha),cmul(M[1][1],beta));
+  alpha=na;beta=nb;
+}
+
+/* ============ render 3D (canvas) ============ */
+const cv=document.getElementById('sphere');
+const ctx=cv.getContext('2d');
+let azim=-0.45, elev=-1.12;                 // vista inicial estilo libro de texto
+const AZ0=azim, EL0=elev;
+let anim=null;                               // {axis, target, t, from:{th,ph}, trail:[]}
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+function project(v){
+  const [x,y,z]=v;
+  const ca=Math.cos(azim),sa=Math.sin(azim);
+  const x1=x*ca-y*sa, y1=x*sa+y*ca, z1=z;
+  const ce=Math.cos(elev),se=Math.sin(elev);
+  const y2=y1*ce-z1*se, z2=y1*se+z1*ce;
+  return {x:x1,y:-z2,depth:y2};
+}
+function S(p,cx,cy,R){return [cx+p.x*R,cy+p.y*R];}
+
+function drawPath3D(pts,cx,cy,R,color,width,dashBack){
+  // dibuja polilínea separando tramos frontales y traseros
+  for(const front of [false,true]){
+    ctx.beginPath();let started=false;
+    for(const v of pts){
+      const p=project(v);
+      const isFront=p.depth<=0.02;
+      if(isFront===front){
+        const [sx,sy]=S(p,cx,cy,R);
+        if(!started){ctx.moveTo(sx,sy);started=true;}
+        else ctx.lineTo(sx,sy);
+      }else started=false;
+    }
+    ctx.strokeStyle=color;
+    ctx.lineWidth=width;
+    ctx.globalAlpha=front?1:0.32;
+    ctx.setLineDash(front?[]:(dashBack||[4,4]));
+    ctx.stroke();
+    ctx.setLineDash([]);ctx.globalAlpha=1;
+  }
+}
+function circle3D(normal,steps=90,radius=1,center=[0,0,0]){
+  // círculo perpendicular a `normal`
+  let u=[1,0,0];
+  if(Math.abs(normal[0])>0.9)u=[0,1,0];
+  const n=norm(normal);
+  let a=cross(n,u);a=norm(a);
+  const b=cross(n,a);
+  const pts=[];
+  for(let i=0;i<=steps;i++){
+    const t=2*Math.PI*i/steps;
+    pts.push([
+      center[0]+radius*(a[0]*Math.cos(t)+b[0]*Math.sin(t)),
+      center[1]+radius*(a[1]*Math.cos(t)+b[1]*Math.sin(t)),
+      center[2]+radius*(a[2]*Math.cos(t)+b[2]*Math.sin(t))
+    ]);
+  }
+  return pts;
+}
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const norm=a=>{const l=Math.hypot(...a);return l<1e-12?[0,0,1]:a.map(x=>x/l);};
+const rodrigues=(v,n,t)=>{
+  const c=Math.cos(t),s=Math.sin(t),cr=cross(n,v),d=dot(n,v);
+  return [
+    v[0]*c+cr[0]*s+n[0]*d*(1-c),
+    v[1]*c+cr[1]*s+n[1]*d*(1-c),
+    v[2]*c+cr[2]*s+n[2]*d*(1-c)
+  ];
+};
+
+function drawArrow(from,to,cx,cy,R,color,width){
+  const p1=project(from),p2=project(to);
+  const [x1,y1]=S(p1,cx,cy,R),[x2,y2]=S(p2,cx,cy,R);
+  ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=width;
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  const ang=Math.atan2(y2-y1,x2-x1),hl=11;
+  ctx.beginPath();
+  ctx.moveTo(x2,y2);
+  ctx.lineTo(x2-hl*Math.cos(ang-0.42),y2-hl*Math.sin(ang-0.42));
+  ctx.lineTo(x2-hl*Math.cos(ang+0.42),y2-hl*Math.sin(ang+0.42));
+  ctx.closePath();ctx.fill();
+}
+function label(v,text,cx,cy,R,color,font){
+  const p=project(v);const [x,y]=S(p,cx,cy,R);
+  ctx.fillStyle=color;ctx.font=font||'22px Spectral,Georgia,serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.globalAlpha=p.depth<=0.02?1:0.5;
+  ctx.fillText(text,x,y);ctx.globalAlpha=1;
+}
+
+function draw(){
+  const W=LW,H=LH;
+  ctx.setTransform(SCALE,0,0,SCALE,0,0);
+  const cx=W/2,cy=H/2+6,R=Math.min(W,H)*0.375;
+  ctx.clearRect(0,0,W,H);
+
+  let {th,ph}=anim?anim.cur:blochAngles();
+  ph=((ph%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
+  const v=blochVec(th,ph);
+
+  // esfera
+  const g=ctx.createRadialGradient(cx-R*0.35,cy-R*0.35,R*0.1,cx,cy,R*1.15);
+  g.addColorStop(0,'rgba(0,175,216,0.16)');
+  g.addColorStop(0.7,'rgba(0,175,216,0.05)');
+  g.addColorStop(1,'rgba(0,175,216,0.0)');
+  ctx.fillStyle=g;
+  ctx.beginPath();ctx.arc(cx,cy,R,0,2*Math.PI);ctx.fill();
+  ctx.strokeStyle='rgba(155,160,171,0.55)';ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.arc(cx,cy,R,0,2*Math.PI);ctx.stroke();
+
+  // ecuador y meridianos guía
+  drawPath3D(circle3D([0,0,1]),cx,cy,R,'rgba(155,160,171,0.5)',1.1);
+  drawPath3D(circle3D([0,1,0]),cx,cy,R,'rgba(155,160,171,0.28)',1);
+  drawPath3D(circle3D([1,0,0]),cx,cy,R,'rgba(155,160,171,0.28)',1);
+
+  // ejes
+  const grey='rgba(200,203,210,0.85)';
+  drawArrow([0,0,0],[0,0,1.28],cx,cy,R,grey,1.6);
+  drawArrow([0,0,0],[0,0,-1.28],cx,cy,R,'rgba(200,203,210,0.5)',1.4);
+  drawArrow([0,0,0],[1.28,0,0],cx,cy,R,grey,1.6);
+  drawArrow([0,0,0],[0,1.28,0],cx,cy,R,grey,1.6);
+  label([0,0,1.42],'|0⟩',cx,cy,R,css('--text'));
+  label([0,0,-1.42],'|1⟩',cx,cy,R,css('--text'));
+  label([1.44,0,0],'x',cx,cy,R,css('--muted'),'italic 19px Spectral,Georgia,serif');
+  label([0,1.44,0],'y',cx,cy,R,css('--muted'),'italic 19px Spectral,Georgia,serif');
+
+  const cyan=css('--cyan'),red=css('--red'),orange=css('--orange');
+
+  // guías pedagógicas: proyección al plano xy, arco φ, arco θ
+  const sinth=Math.sin(th);
+  if(sinth>0.02){
+    const foot=[v[0],v[1],0];
+    // caída vertical
+    drawPath3D([v,foot],cx,cy,R,'rgba(0,175,216,0.55)',1,[3,4]);
+    drawPath3D([[0,0,0],foot],cx,cy,R,'rgba(0,175,216,0.55)',1,[3,4]);
+    // arco φ sobre el plano xy
+    const arcPhi=[];const n1=Math.max(2,Math.round(40*ph/(2*Math.PI)));
+    for(let i=0;i<=n1;i++){const t=ph*i/n1;
+      arcPhi.push([0.38*Math.cos(t),0.38*Math.sin(t),0]);}
+    drawPath3D(arcPhi,cx,cy,R,cyan,2.4);
+    if(ph>0.15){
+      const mid=ph/2;
+      label([0.55*Math.cos(mid),0.55*Math.sin(mid),-0.07],'φ',cx,cy,R,cyan,'italic 19px Spectral,Georgia,serif');
+      // punta de flecha del arco φ
+      const e1=[0.38*Math.cos(ph),0.38*Math.sin(ph),0];
+      const tang=[-Math.sin(ph),Math.cos(ph),0];
+      drawArrow([e1[0]-0.001*tang[0],e1[1]-0.001*tang[1],0],e1,cx,cy,R,cyan,2.2);
+    }
+    // arco θ desde el polo, en el meridiano del estado
+    const arcTh=[];const n2=Math.max(2,Math.round(40*th/Math.PI));
+    for(let i=0;i<=n2;i++){const t=th*i/n2;
+      arcTh.push([0.38*Math.sin(t)*Math.cos(ph),0.38*Math.sin(t)*Math.sin(ph),0.38*Math.cos(t)]);}
+    drawPath3D(arcTh,cx,cy,R,cyan,1.6);
+    if(th>0.15){
+      const mid=th/2;
+      label([0.52*Math.sin(mid)*Math.cos(ph),0.52*Math.sin(mid)*Math.sin(ph),0.52*Math.cos(mid)],
+            'θ',cx,cy,R,cyan,'italic 18px Spectral,Georgia,serif');
+    }
+  }
+
+  // animación: eje de rotación + circunferencia recorrida + rastro
+  if(anim){
+    const n=anim.axis;
+    drawPath3D([[ -1.25*n[0],-1.25*n[1],-1.25*n[2]],[1.25*n[0],1.25*n[1],1.25*n[2]]],
+               cx,cy,R,orange,2,[6,5]);
+    label([1.4*n[0],1.4*n[1],1.4*n[2]],'n̂',cx,cy,R,orange,'18px Spectral,Georgia,serif');
+    const d=dot(n,anim.v0);
+    const c0=[n[0]*d,n[1]*d,n[2]*d];
+    const r=Math.sqrt(Math.max(0,1-d*d));
+    if(r>0.02)
+      drawPath3D(circle3D(n,90,r,c0),cx,cy,R,'rgba(255,149,0,0.4)',1.2,[3,4]);
+    if(anim.trail.length>1)
+      drawPath3D(anim.trail,cx,cy,R,'rgba(255,75,82,0.65)',2.4);
+  }
+
+  // vector de estado
+  drawArrow([0,0,0],v,cx,cy,R,red,3.2);
+  const tip=project(v);const [tx,ty]=S(tip,cx,cy,R);
+  ctx.fillStyle=red;
+  ctx.beginPath();ctx.arc(tx,ty,5,0,2*Math.PI);ctx.fill();
+  ctx.font='700 21px Spectral,Georgia,serif';ctx.fillStyle=red;
+  ctx.textAlign='left';
+  ctx.fillText('|ψ⟩',tx+14,ty-10);
+}
+
+/* ============ animación de puertas ============ */
+const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function animateGate(g){
+  const {th,ph}=blochAngles();
+  const v0=blochVec(th,ph);
+  applyMatrix(g.M);                    // el estado exacto se actualiza ya
+  updateReadout();
+  commit(g.tag||g.name);
+  if(reduceMotion||Math.abs(g.ang)<1e-9||g.axisless){draw();return;}
+  const dur=520+280*Math.min(1,Math.abs(g.ang)/Math.PI);
+  const t0=performance.now();
+  anim={axis:norm(g.axis),v0,cur:{th,ph},trail:[v0]};
+  function step(now){
+    const t=Math.min(1,(now-t0)/dur);
+    const ease=t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+    const vv=rodrigues(v0,anim.axis,g.ang*ease);
+    anim.cur={th:Math.acos(Math.max(-1,Math.min(1,vv[2]))),ph:Math.atan2(vv[1],vv[0])};
+    anim.trail.push(vv);
+    if(anim.trail.length>140)anim.trail.shift();
+    draw();
+    if(t<1)requestAnimationFrame(step);
+    else{anim=null;draw();}
+  }
+  requestAnimationFrame(step);
+}
+
+/* ============ lectura / formato ============ */
+const fmt=x=>{
+  const v=Math.abs(x)<5e-4?0:x;
+  return (Math.round(v*1000)/1000).toString();
+};
+function fmtC(z){
+  const re=Math.abs(z.re)<5e-4?0:z.re, im=Math.abs(z.im)<5e-4?0:z.im;
+  if(im===0)return fmt(re);
+  if(re===0)return (im===1?'':im===-1?'−':fmt(im))+'i';
+  return fmt(re)+(im>0?' + ':' − ')+(Math.abs(im)===1?'':fmt(Math.abs(im)))+'i';
+}
+function psiHTML(th,ph){
+  const a=Math.cos(th/2),b=Math.sin(th/2);
+  if(b<5e-4)return '|ψ⟩ = |0⟩';
+  if(a<5e-4)return '|ψ⟩ = |1⟩';
+  const bS=(fmt(b)==='1')?'':fmt(b);
+  const p=phaseHTML(ph);
+  if(p==='−')return '|ψ⟩ = '+fmt(a)+'|0⟩ − '+bS+'|1⟩';
+  return '|ψ⟩ = '+fmt(a)+'|0⟩ + '+p+bS+'|1⟩';
+}
+function updateReadout(){
+  const {th,ph}=blochAngles();
+  const p0=cabs(alpha)**2, p1=cabs(beta)**2;
+  document.getElementById('psiDisplay').innerHTML=psiHTML(th,ph);
+  document.getElementById('roTheta').textContent=fmt(th*180/Math.PI)+'° = '+fmt(th/Math.PI)+'π rad';
+  document.getElementById('roPhi').textContent=fmt(ph*180/Math.PI)+'° = '+fmt(ph/Math.PI)+'π rad';
+  document.getElementById('roAlpha').textContent=fmtC(alpha);
+  document.getElementById('roBeta').textContent=fmtC(beta);
+  document.getElementById('bar0').style.width=(p0*100)+'%';
+  document.getElementById('bar1').style.width=(p1*100)+'%';
+  document.getElementById('p0Out').textContent=fmt(p0*100)+' %';
+  document.getElementById('p1Out').textContent=fmt(p1*100)+' %';
+  let g=cabs(alpha)>1e-6?carg(alpha):carg(beta)-ph;
+  g=((g%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
+  const phDeg=Math.round(ph*180/Math.PI), gDeg=Math.round(g*180/Math.PI);
+  document.getElementById('phiNeedle').setAttribute('transform','rotate('+(-phDeg)+')');
+  document.getElementById('gloNeedle').setAttribute('transform','rotate('+(-gDeg)+')');
+  document.getElementById('phiVal').textContent='φ = '+phDeg+'°';
+  document.getElementById('gloVal').textContent='γ = '+gDeg+'°';
+  // sincronizar sliders sin disparar eventos
+  const thS=document.getElementById('thetaSlider'),phS=document.getElementById('phiSlider');
+  thS.value=Math.round(th*180/Math.PI);
+  phS.value=Math.round(ph*180/Math.PI);
+  document.getElementById('thetaOut').textContent=thS.value+'°';
+  document.getElementById('phiOut').textContent=phS.value+'°';
+}
+function phaseHTML(ph){
+  if(Math.abs(ph)<5e-3||Math.abs(ph-2*Math.PI)<5e-3)return '';
+  if(Math.abs(ph-Math.PI)<5e-3)return '−';
+  if(Math.abs(ph-Math.PI/2)<5e-3)return 'i·';
+  if(Math.abs(ph-3*Math.PI/2)<5e-3)return '−i·';
+  const fr={0.25:'π/4',0.75:'3π/4',1.25:'5π/4',1.75:'7π/4'};
+  for(const k in fr)if(Math.abs(ph/Math.PI-k)<2e-3)return 'e<sup>i·'+fr[k]+'</sup>·';
+  return 'e<sup>i·'+fmt(ph/Math.PI)+'π</sup>·';
+}
+
+/* ============ explicaciones ============ */
+function explain(g){
+  document.getElementById('explainBox').innerHTML=
+    '<p><b>'+g.name+'</b> · <span class="math">'+g.eq+'</span><br>'+g.txt+'</p>';
+}
+
+/* ============ eventos ============ */
+document.getElementById('setState').addEventListener('click',setFromExpr);
+document.getElementById('stateExpr').addEventListener('keydown',e=>{
+  if(e.key==='Enter')setFromExpr();
+});
+function setFromExpr(){
+  const err=document.getElementById('parseError');
+  try{
+    const {a,b}=parseState(document.getElementById('stateExpr').value);
+    alpha=a;beta=b;err.textContent='';
+    updateReadout();draw();commit('ψ');
+  }catch(ex){err.textContent='⚠ '+ex.message;}
+}
+document.querySelectorAll('.hint code').forEach(c=>{
+  c.addEventListener('click',()=>{
+    document.getElementById('stateExpr').value=c.textContent;
+    setFromExpr();
+  });
+});
+const PRESETS={
+  '0':{a:C(1),b:C(0),ex:'|0>'},
+  '1':{a:C(0),b:C(1),ex:'|1>'},
+  '+':{a:C(SQ),b:C(SQ),ex:'(|0> + |1>)/sqrt(2)'},
+  '-':{a:C(SQ),b:C(-SQ),ex:'(|0> - |1>)/sqrt(2)'},
+  '+i':{a:C(SQ),b:C(0,SQ),ex:'(|0> + i|1>)/sqrt(2)'},
+  '-i':{a:C(SQ),b:C(0,-SQ),ex:'(|0> - i|1>)/sqrt(2)'}
+};
+document.querySelectorAll('[data-preset]').forEach(b=>{
+  b.addEventListener('click',()=>{
+    const p=PRESETS[b.dataset.preset];
+    alpha=p.a;beta=p.b;
+    document.getElementById('stateExpr').value=p.ex;
+    document.getElementById('parseError').textContent='';
+    updateReadout();draw();commit(b.textContent);
+  });
+});
+['thetaSlider','phiSlider'].forEach(id=>{
+  document.getElementById(id).addEventListener('input',()=>{
+    const th=document.getElementById('thetaSlider').value*Math.PI/180;
+    const ph=document.getElementById('phiSlider').value*Math.PI/180;
+    alpha=C(Math.cos(th/2));
+    beta=cmul(cexp(C(0,ph)),C(Math.sin(th/2)));
+    document.getElementById('thetaOut').textContent=document.getElementById('thetaSlider').value+'°';
+    document.getElementById('phiOut').textContent=document.getElementById('phiSlider').value+'°';
+    updateReadout();draw();
+  });
+});
+document.querySelectorAll('[data-gate]').forEach(b=>{
+  b.addEventListener('click',()=>{
+    const g=GATES[b.dataset.gate];
+    explain(g);animateGate(g);
+  });
+});
+document.getElementById('angleSlider').addEventListener('input',e=>{
+  document.getElementById('angleOut').textContent=e.target.value+'°';
+});
+document.querySelectorAll('[data-rot]').forEach(b=>{
+  b.addEventListener('click',()=>{
+    const deg=parseFloat(document.getElementById('angleSlider').value);
+    const g=rotGate(b.dataset.rot,deg*Math.PI/180);
+    explain(g);animateGate(g);
+  });
+});
+function flashMsg(txt,color){
+  const fl=document.getElementById('phaseFlash');
+  fl.textContent=txt;fl.style.color=color;fl.style.opacity=1;
+  clearTimeout(flashMsg._t);
+  flashMsg._t=setTimeout(()=>{fl.style.opacity=0;},3200);
+}
+document.getElementById('globalPhaseBtn').addEventListener('click',()=>{
+  const f=cexp(C(0,Math.PI/4));
+  alpha=cmul(f,alpha);beta=cmul(f,beta);
+  updateReadout();draw();commit('γ +π/4');
+  flashMsg('γ cambió, pero el vector NO se movió: la fase global es invisible.','var(--muted)');
+  document.getElementById('explainBox').innerHTML=
+    '<p><b>Fase global.</b> Multiplicar <i>todo</i> el estado por e<sup>iπ/4</sup> no mueve el punto '+
+    'en la esfera: |ψ⟩ y e<sup>iγ</sup>|ψ⟩ son <b>el mismo estado físico</b>. '+
+    'Mira el dial gris: γ cambió; el vector rojo, no.</p>';
+});
+document.getElementById('relPhaseBtn').addEventListener('click',()=>{
+  const g={M:[[C(1),C(0)],[C(0),cexp(C(0,Math.PI/4))]],axis:[0,0,1],ang:Math.PI/4,
+    name:'fase relativa +π/4',tag:'φ +π/4',eq:'β → e<sup>iπ/4</sup>β',
+    txt:'Sumar fase <i>solo</i> al componente |1⟩ cambia la <b>fase relativa</b>: el vector gira '+
+        '45° alrededor de z (¡es exactamente la puerta T!). φ es un ángulo real sobre la esfera: '+
+        'invisible al medir en Z, pero distinguible midiendo en otra base.'};
+  explain(g);animateGate(g);
+  flashMsg('φ cambió y el vector SÍ giró: la fase relativa es física.','var(--cyan)');
+});
+document.getElementById('measureBtn').addEventListener('click',()=>{
+  savedState={a:alpha,b:beta};
+  const p0=cabs(alpha)**2;
+  const out=Math.random()<p0?0:1;
+  counts[out]++;
+  document.getElementById('c0').textContent=counts[0];
+  document.getElementById('c1').textContent=counts[1];
+  const res=document.getElementById('measResult');
+  res.textContent=out===0?'|0⟩':'|1⟩';
+  res.className='flash'+out;
+  alpha=out===0?C(1):C(0);
+  beta=out===0?C(0):C(1);
+  updateReadout();draw();commit('medir |'+out+'⟩');
+  document.getElementById('explainBox').innerHTML=
+    '<p><b>Colapso.</b> Salió <span class="math">|'+out+'⟩</span> con probabilidad '+
+    fmt((out===0?p0:1-p0)*100)+' %. El estado <i>era</i> una superposición; después de medir, '+
+    'ya no lo es. La fase relativa que tenía se perdió — por eso medir no basta para conocer un qubit.</p>';
+});
+document.getElementById('restoreBtn').addEventListener('click',()=>{
+  if(!savedState)return;
+  alpha=savedState.a;beta=savedState.b;
+  document.getElementById('measResult').textContent='—';
+  document.getElementById('measResult').className='';
+  updateReadout();draw();
+});
+document.getElementById('resetCounts').addEventListener('click',()=>{
+  counts=[0,0];
+  document.getElementById('c0').textContent='0';
+  document.getElementById('c1').textContent='0';
+});
+
+/* órbita con el mouse / touch */
+let dragging=false,lx=0,ly=0;
+cv.addEventListener('pointerdown',e=>{
+  dragging=true;lx=e.clientX;ly=e.clientY;
+  cv.classList.add('dragging');cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove',e=>{
+  if(!dragging)return;
+  azim+=(e.clientX-lx)*0.008;
+  elev+=(e.clientY-ly)*0.008;
+  elev=Math.max(-1.5,Math.min(-0.2,elev));   // |0⟩ queda siempre arriba
+  lx=e.clientX;ly=e.clientY;
+  draw();
+});
+['pointerup','pointercancel'].forEach(ev=>cv.addEventListener(ev,()=>{
+  dragging=false;cv.classList.remove('dragging');
+}));
+cv.addEventListener('dblclick',()=>{azim=AZ0;elev=EL0;draw();});
+document.getElementById('resetView').addEventListener('click',()=>{azim=AZ0;elev=EL0;draw();});
+
+/* tamaño responsivo del canvas */
+let LW=760,LH=700,SCALE=1;
+function fitCanvas(){
+  const w=cv.parentElement.clientWidth-20;
+  LW=Math.max(300,Math.min(760,w));
+  LH=Math.round(LW*0.92);
+  SCALE=Math.min(2,window.devicePixelRatio||1);
+  cv.width=Math.round(LW*SCALE);
+  cv.height=Math.round(LH*SCALE);
+  cv.style.width='100%';
+  cv.style.height='auto';
+  draw();
+}
+window.addEventListener('resize',fitCanvas);
+
+/* ============ navegación: historial de estados (deshacer / rehacer) ============ */
+let timeline=[];        // [{a:{re,im}, b:{re,im}, label}]
+let tlPos=-1;
+let tlRestoring=false;  // evita re-registrar mientras restauramos
+
+function commit(label){
+  if(tlRestoring)return;
+  timeline=timeline.slice(0,tlPos+1);                 // descarta el "futuro" tras un deshacer
+  timeline.push({a:{re:alpha.re,im:alpha.im},b:{re:beta.re,im:beta.im},label:label||'·'});
+  if(timeline.length>60)timeline.shift();
+  tlPos=timeline.length-1;
+  renderTimeline();updateUndoRedo();
+}
+function restoreTo(i){
+  if(i<0||i>=timeline.length)return;
+  const s=timeline[i];
+  tlRestoring=true;
+  alpha=C(s.a.re,s.a.im);beta=C(s.b.re,s.b.im);
+  anim=null;
+  const res=document.getElementById('measResult');res.textContent='—';res.className='';
+  updateReadout();draw();
+  tlRestoring=false;
+  tlPos=i;renderTimeline();updateUndoRedo();
+}
+function undo(){if(tlPos>0)restoreTo(tlPos-1);}
+function redo(){if(tlPos<timeline.length-1)restoreTo(tlPos+1);}
+function updateUndoRedo(){
+  document.getElementById('undoBtn').disabled=(tlPos<=0);
+  document.getElementById('redoBtn').disabled=(tlPos>=timeline.length-1);
+}
+function escapeHTML(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function renderTimeline(){
+  const track=document.getElementById('tlTrack');
+  track.innerHTML='';
+  timeline.forEach((s,i)=>{
+    const chip=document.createElement('button');
+    chip.className='tl-chip'+(i===tlPos?' active':'');
+    chip.innerHTML='<span class="idx">'+i+'</span>'+escapeHTML(s.label);
+    chip.title='Volver al paso '+i+' · '+s.label;
+    chip.addEventListener('click',()=>restoreTo(i));
+    track.appendChild(chip);
+  });
+  const active=track.querySelector('.tl-chip.active');
+  if(active)active.scrollIntoView({inline:'nearest',block:'nearest'});
+}
+document.getElementById('undoBtn').addEventListener('click',undo);
+document.getElementById('redoBtn').addEventListener('click',redo);
+['thetaSlider','phiSlider'].forEach(id=>{
+  document.getElementById(id).addEventListener('change',()=>commit('θ, φ'));
+});
+
+/* ============ atajos de teclado ============ */
+function typingInField(){
+  const el=document.activeElement;
+  if(!el)return false;
+  return (el.tagName==='INPUT'&&el.type==='text')||el.tagName==='TEXTAREA'||el.isContentEditable;
+}
+window.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&!e.altKey){
+    const k=e.key.toLowerCase();
+    if(k==='z'){e.preventDefault();e.shiftKey?redo():undo();return;}
+    if(k==='y'){e.preventDefault();redo();return;}
+    return;
+  }
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(typingInField()){if(e.key==='Escape')e.target.blur();return;}
+  const key=e.key, lower=key.toLowerCase();
+  if(key==='?'){e.preventDefault();openShortcuts();return;}
+  if(key==='Escape'&&shortcutsDlg.open){shortcutsDlg.close();return;}
+  if(key==='ArrowLeft'){e.preventDefault();azim-=0.14;draw();return;}
+  if(key==='ArrowRight'){e.preventDefault();azim+=0.14;draw();return;}
+  if(key==='ArrowUp'){e.preventDefault();elev=Math.max(-1.5,elev-0.1);draw();return;}
+  if(key==='ArrowDown'){e.preventDefault();elev=Math.min(-0.2,elev+0.1);draw();return;}
+  if(key==='0'){azim=AZ0;elev=EL0;draw();return;}
+  if(lower==='m'){document.getElementById('measureBtn').click();return;}
+  const map={x:'X',y:'Y',z:'Z',h:'H',s:'S',t:'T'};
+  if(map[lower]){
+    e.preventDefault();
+    let name=map[lower];
+    if(e.shiftKey&&(lower==='s'||lower==='t'))name+='dg';
+    const g=GATES[name];
+    if(g){explain(g);animateGate(g);
+      const btn=document.querySelector('[data-gate="'+name+'"]');
+      if(btn){btn.style.borderColor='var(--orange)';setTimeout(()=>btn.style.borderColor='',180);}
+    }
+  }
+});
+
+/* ============ diálogo de atajos ============ */
+const shortcutsDlg=document.getElementById('shortcutsDlg');
+function openShortcuts(){
+  if(typeof shortcutsDlg.showModal==='function'){if(!shortcutsDlg.open)shortcutsDlg.showModal();}
+  else shortcutsDlg.setAttribute('open','');
+}
+document.getElementById('shortcutsBtn').addEventListener('click',openShortcuts);
+document.getElementById('dlgClose').addEventListener('click',()=>shortcutsDlg.close());
+shortcutsDlg.addEventListener('click',e=>{if(e.target===shortcutsDlg)shortcutsDlg.close();});
+
+/* ============ compartir estado por URL ============ */
+let toastT;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2200);
+}
+function stateHash(){
+  const r=x=>Math.round(x*1e4)/1e4;
+  return '#s='+[r(alpha.re),r(alpha.im),r(beta.re),r(beta.im)].join(',');
+}
+function coefStr(z){
+  const re=Math.round(z.re*1e4)/1e4, im=Math.round(z.im*1e4)/1e4;
+  if(im===0)return ''+re;
+  if(re===0)return (im===1?'':im===-1?'-':im)+'i';
+  return '('+re+(im>0?'+':'')+im+'i)';
+}
+function stateToExpr(){return coefStr(alpha)+'|0> + '+coefStr(beta)+'|1>';}
+function applyHashState(){
+  const m=location.hash.match(/^#s=(-?[\d.eE+-]+(?:,-?[\d.eE+-]+){3})$/);
+  if(!m)return false;
+  const p=m[1].split(',').map(Number);
+  if(p.length!==4||p.some(n=>!isFinite(n)))return false;
+  const na=C(p[0],p[1]), nb=C(p[2],p[3]);
+  const N=Math.hypot(cabs(na),cabs(nb));
+  if(N<1e-9)return false;
+  alpha=cdiv(na,C(N));beta=cdiv(nb,C(N));
+  return true;
+}
+document.getElementById('shareBtn').addEventListener('click',async()=>{
+  const url=location.origin+location.pathname+stateHash();
+  try{await navigator.clipboard.writeText(url);showToast('🔗 Enlace a este estado copiado');}
+  catch(e){location.hash=stateHash();showToast('🔗 Enlace en la barra de direcciones');}
+});
+
+/* ============ resaltado de la sección activa en la barra ============ */
+let spyRAF=0;
+function initScrollSpy(){
+  const links=[...document.querySelectorAll('.nav-links a')];
+  const map=new Map(links.map(a=>[a.getAttribute('href').slice(1),a]));
+  const secs=[...map.keys()].map(id=>document.getElementById(id)).filter(Boolean);
+  if(!secs.length)return;
+  function update(){
+    let best=secs[0].id,bestTop=-Infinity;
+    secs.forEach(s=>{const top=s.getBoundingClientRect().top;
+      if(top<=90&&top>bestTop){bestTop=top;best=s.id;}});
+    links.forEach(a=>a.removeAttribute('aria-current'));
+    const a=map.get(best);if(a)a.setAttribute('aria-current','true');
+  }
+  window.addEventListener('scroll',()=>{if(!spyRAF)spyRAF=requestAnimationFrame(()=>{spyRAF=0;update();});},{passive:true});
+  window.addEventListener('resize',update);
+  update();
+}
+
+/* ============ arranque ============ */
+const loadedFromHash=applyHashState();
+if(loadedFromHash)document.getElementById('stateExpr').value=stateToExpr();
+updateReadout();
+fitCanvas();
+commit(loadedFromHash?'enlace':'inicial');   // primer punto del historial
+initScrollSpy();
+</script>
+</body>
+</html>
